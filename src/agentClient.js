@@ -155,7 +155,11 @@ function createAgentClient({
       reconnectTimer = null;
       connect();
     }, delay);
-    if (reconnectTimer.unref) reconnectTimer.unref();
+    // NOT unref'd. With no open socket this timer is the only thing holding the
+    // event loop: every other timer in the agent is unref'd, so an unref here
+    // lets the process exit 0 the moment the server is unreachable — and a
+    // container or service without a restart policy never comes back.
+    // stop() and failFatal() clear it, so it never outlives the client.
   }
 
   // Moves to the next way in to the server. Only called when a connection could
