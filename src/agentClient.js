@@ -59,6 +59,12 @@ function createAgentClient({
   // How long to wait before re-dialling after the server rejected the token.
   // 0 = treat a 401 as terminal.
   authRetryMs = 0,
+  // How long a dial may take to reach an open socket. The stale check only
+  // starts once the socket is OPEN, so without this a handshake the far side
+  // accepted and never answered (a proxy in front of a server that is down or
+  // hung, a host that vanished mid-handshake) waits for ever: the process is
+  // alive, logs nothing, and never dials again. 0 disables it.
+  handshakeTimeoutMs = 30000,
 }) {
   const pins = normalizeFingerprints(certFingerprint);
   const emitter = new EventEmitter();
@@ -278,6 +284,8 @@ function createAgentClient({
       headers: { Authorization: `Bearer ${token}`, 'X-BlueEye-Protocol': String(PROTOCOL_VERSION) },
       maxPayload: 1024 * 1024,
     };
+    // ws aborts the attempt with an 'error', which re-dials through the backoff.
+    if (handshakeTimeoutMs > 0) wsOpts.handshakeTimeout = handshakeTimeoutMs;
     const pinning = pins.length && wsUrl.startsWith('wss:');
     // Pin by verifying the exact leaf cert on secureConnect (Node skips
     // checkServerIdentity when rejectUnauthorized is false), before the upgrade
